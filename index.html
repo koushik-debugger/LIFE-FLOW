@@ -18,6 +18,92 @@
   
   <!-- Leaflet JS -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <style>
+    /* Inline overrides & enhancements for seamless layout */
+    .donor-avatar-wrap {
+      position: relative !important;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .donor-blood-badge {
+      position: absolute !important;
+      bottom: -4px !important;
+      right: -4px !important;
+      background: var(--primary) !important;
+      color: #fff !important;
+      font-size: 0.72rem !important;
+      font-weight: 800 !important;
+      padding: 2px 6px !important;
+      border-radius: 10px !important;
+      border: 2px solid var(--bg-card) !important;
+      box-shadow: 0 0 6px rgba(217,4,41,0.5);
+    }
+    .user-profile-pill {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 20px;
+      padding: 0.35rem 0.85rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #fff;
+    }
+    .custom-marker-donor {
+      background: #dc2626;
+      color: #fff;
+      font-weight: 800;
+      font-size: 11px;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid #fff;
+      box-shadow: 0 0 14px rgba(220, 38, 38, 0.7);
+      cursor: pointer;
+      transition: transform 0.2s ease;
+    }
+    .custom-marker-donor:hover {
+      transform: scale(1.18);
+    }
+    .custom-marker-req {
+      background: #ea580c;
+      color: #fff;
+      font-weight: 800;
+      font-size: 11px;
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid #fff;
+      box-shadow: 0 0 16px rgba(234, 88, 12, 0.8);
+      animation: pulse-badge 1.5s infinite;
+      cursor: pointer;
+    }
+    .auth-tab-btn {
+      flex: 1;
+      padding: 0.75rem;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-sm);
+      color: var(--text-muted);
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .auth-tab-btn.active {
+      background: var(--primary);
+      border-color: var(--primary-hover);
+      color: #fff;
+      box-shadow: 0 0 12px var(--primary-glow);
+    }
+  </style>
 </head>
 <body>
 
@@ -34,10 +120,12 @@
         ❤️ <span class="btn-text-responsive">Become a Donor</span>
       </button>
       
-      <!-- GitHub Repo Link -->
-      <a href="https://github.com/koushik-debugger/LIFE-FLOW" target="_blank" class="btn btn-secondary" id="nav-btn-github">
-        ⭐ <span class="btn-text-responsive">GitHub</span>
-      </a>
+      <!-- Authentication / Sign In Toggle Button -->
+      <div id="nav-auth-container" style="display: flex; align-items: center; gap: 0.5rem;">
+        <button class="btn btn-secondary" id="btn-open-auth">
+          🔑 <span class="btn-text-responsive">Sign In</span>
+        </button>
+      </div>
 
       <!-- Notification Bell -->
       <button class="notification-bell-btn" id="btn-toggle-notifications" title="Notifications">
@@ -123,20 +211,20 @@
       <!-- Interactive Map Card -->
       <div class="map-card">
         <div class="map-header">
-          <h3 style="font-size:1.1rem; display:flex; align-items:center; gap:0.5rem;">
-            🗺️ Active Donors Location Map
+          <h3 style="font-size:1.1rem; display:flex; align-items:center; gap:0.5rem; margin:0;">
+            🗺️ Active Donors & Hospitals Map
           </h3>
           <span id="map-type-label" style="font-size:0.75rem; background:rgba(255,255,255,0.1); padding:0.2rem 0.6rem; border-radius:10px; color:#cbd5e1;">
-            Live Map Engine Active
+            Live Map Active (India)
           </span>
         </div>
-        <div id="map-container" style="height: 480px; width:100%; border-radius:0 0 12px 12px;"></div>
+        <div id="map-container" style="height:530px; width:100%; background:#0b0f19;"></div>
       </div>
 
       <!-- Donors List Panel -->
-      <div>
+      <div style="min-width:0; overflow:hidden;">
         <div class="section-title" style="margin-bottom:1rem;">
-          <h3 style="font-size:1.2rem;">🩸 Verified Nearby Donors</h3>
+          <h3 style="font-size:1.2rem; margin:0;">🩸 Verified Nearby Donors</h3>
           <span style="font-size:0.85rem; color:var(--text-muted);" id="donor-count-label">8 donors ready</span>
         </div>
         <div class="donors-panel" id="donors-list-container">
@@ -165,7 +253,7 @@
   <!-- Notification Drawer Slide-out -->
   <aside class="notification-drawer" id="notification-drawer">
     <div class="drawer-header">
-      <h3 style="display:flex; align-items:center; gap:0.5rem; font-size:1.1rem;">
+      <h3 style="display:flex; align-items:center; gap:0.5rem; font-size:1.1rem; margin:0;">
         🔔 Notification Hub
       </h3>
       <div style="display:flex; gap:0.5rem; align-items:center;">
@@ -182,24 +270,102 @@
     </div>
   </aside>
 
+  <!-- Modal: Sign In / Account Portal -->
+  <div class="modal-backdrop" id="modal-auth">
+    <div class="modal-card" style="max-width:440px;">
+      <div class="modal-header">
+        <h3 id="auth-modal-title" style="margin:0;">🔑 Sign In to LifeFlow</h3>
+        <button class="btn-icon modal-close-trigger" style="background:none; border:none; color:#fff; font-size:1.2rem; cursor:pointer;">✕</button>
+      </div>
+      <div class="modal-body" style="padding:1.5rem;">
+        
+        <!-- Tabs -->
+        <div style="display:flex; gap:0.5rem; margin-bottom:1.5rem;">
+          <button type="button" class="auth-tab-btn active" id="tab-btn-signin" onclick="switchAuthTab('signin')">
+            🔑 Sign In
+          </button>
+          <button type="button" class="auth-tab-btn" id="tab-btn-signup" onclick="switchAuthTab('signup')">
+            ❤️ Create Account
+          </button>
+        </div>
+
+        <!-- 1. SIGN IN FORM -->
+        <form id="form-auth-signin" onsubmit="handleSignIn(event)">
+          <div class="form-group">
+            <label class="form-label">Phone Number / Email *</label>
+            <input type="text" id="signin-identifier" class="input-control" style="width:100%;" required placeholder="+91 98765 43210 or user@example.com">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Password *</label>
+            <input type="password" id="signin-password" class="input-control" style="width:100%;" required placeholder="••••••••">
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.25rem; font-size:0.85rem;">
+            <label style="color:var(--text-muted); display:flex; align-items:center; gap:0.4rem; cursor:pointer;">
+              <input type="checkbox" checked> Remember me
+            </label>
+            <a href="#" onclick="quickFillDemoUser('donor')" style="color:var(--primary-hover); text-decoration:none; font-weight:600;">Use Demo Donor</a>
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center; padding:0.75rem;">
+            Sign In Now
+          </button>
+        </form>
+
+        <!-- 2. SIGN UP FORM -->
+        <form id="form-auth-signup" style="display:none;" onsubmit="handleSignUp(event)">
+          <div class="form-group">
+            <label class="form-label">Full Name *</label>
+            <input type="text" id="signup-name" class="input-control" style="width:100%;" required placeholder="e.g. Koushik">
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Phone Number *</label>
+              <input type="tel" id="signup-phone" class="input-control" style="width:100%;" required placeholder="+91 98765 43210">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Blood Group *</label>
+              <select id="signup-blood" class="input-control" style="width:100%;" required>
+                <option value="O+">O+</option>
+                <option value="O-">O-</option>
+                <option value="A+">A+</option>
+                <option value="A-">A-</option>
+                <option value="B+">B+</option>
+                <option value="B-">B-</option>
+                <option value="AB+">AB+</option>
+                <option value="AB-">AB-</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Password *</label>
+            <input type="password" id="signup-password" class="input-control" style="width:100%;" required placeholder="Create strong password">
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center; padding:0.75rem;">
+            Create Free Account
+          </button>
+        </form>
+
+      </div>
+    </div>
+  </div>
+
   <!-- Modal: Register as Donor -->
   <div class="modal-backdrop" id="modal-register-donor">
     <div class="modal-card">
       <div class="modal-header">
-        <h3>❤️ Register as Voluntary Blood Donor</h3>
+        <h3 style="margin:0;">❤️ Register as Voluntary Blood Donor</h3>
         <button class="btn-icon modal-close-trigger" style="background:none; border:none; color:#fff; font-size:1.2rem; cursor:pointer;">✕</button>
       </div>
       <form id="form-register-donor">
         <div class="modal-body">
           <div class="form-group">
             <label class="form-label">Full Name *</label>
-            <input type="text" name="name" class="input-control" style="width:100%;" required placeholder="e.g. Rahul Sharma">
+            <input type="text" name="name" id="reg-donor-name" class="input-control" style="width:100%;" required placeholder="e.g. Koushik">
           </div>
           
           <div class="form-row">
             <div class="form-group">
               <label class="form-label">Blood Group *</label>
-              <select name="blood_group" class="input-control" style="width:100%;" required>
+              <select name="blood_group" id="reg-donor-blood" class="input-control" style="width:100%;" required>
                 <option value="O+">O+</option>
                 <option value="O-">O- (Universal)</option>
                 <option value="A+">A+</option>
@@ -212,23 +378,27 @@
             </div>
             <div class="form-group">
               <label class="form-label">Contact Phone *</label>
-              <input type="tel" name="phone" class="input-control" style="width:100%;" required placeholder="+91 98765 43210">
+              <input type="tel" name="phone" id="reg-donor-phone" class="input-control" style="width:100%;" required placeholder="+91 98765 43210">
             </div>
           </div>
 
           <div class="form-group">
             <label class="form-label">City / Address *</label>
-            <input type="text" name="address" class="input-control" style="width:100%;" required placeholder="e.g. Connaught Place, New Delhi">
+            <input type="text" name="address" class="input-control" style="width:100%;" required placeholder="e.g. Chaitanya Engineering College, Visakhapatnam">
           </div>
 
           <div class="form-row">
             <div class="form-group">
-              <label class="form-label">Latitude</label>
-              <input type="number" step="any" name="latitude" id="register-lat" class="input-control" style="width:100%;" value="28.6139">
+              <label class="form-label">City / Area Name</label>
+              <input type="text" name="city" class="input-control" style="width:100%;" placeholder="e.g. Visakhapatnam">
             </div>
             <div class="form-group">
-              <label class="form-label">Longitude</label>
-              <input type="number" step="any" name="longitude" id="register-lng" class="input-control" style="width:100%;" value="77.2090">
+              <label class="form-label">Gender</label>
+              <select name="gender" class="input-control" style="width:100%;">
+                <option value="M">Male</option>
+                <option value="F">Female</option>
+                <option value="O">Other</option>
+              </select>
             </div>
           </div>
         </div>
@@ -244,7 +414,7 @@
   <div class="modal-backdrop" id="modal-request-blood">
     <div class="modal-card">
       <div class="modal-header">
-        <h3>🚨 Post Emergency Blood Request</h3>
+        <h3 style="margin:0;">🚨 Post Emergency Blood Request</h3>
         <button class="btn-icon modal-close-trigger" style="background:none; border:none; color:#fff; font-size:1.2rem; cursor:pointer;">✕</button>
       </div>
       <form id="form-request-blood">
@@ -277,7 +447,7 @@
           <div class="form-row">
             <div class="form-group">
               <label class="form-label">Hospital Name *</label>
-              <input type="text" name="hospital_name" class="input-control" style="width:100%;" required placeholder="e.g. AIIMS Hospital">
+              <input type="text" name="hospital_name" class="input-control" style="width:100%;" required placeholder="e.g. Apollo Hospital / AIIMS">
             </div>
             <div class="form-group">
               <label class="form-label">Urgency Level *</label>
@@ -290,7 +460,7 @@
           </div>
 
           <div class="form-group">
-            <label class="form-label">Hospital Address *</label>
+            <label class="form-label">Hospital Address & City *</label>
             <input type="text" name="address" class="input-control" style="width:100%;" required placeholder="Full hospital address">
           </div>
 
@@ -316,36 +486,43 @@
 
   <!-- Client-side Interactive Script -->
   <script>
-    // Initial Seed Data for Static Web Preview
+    // Initial Verified Indian Donors Database
     let donors = [
-      { id: 1, name: "Aarav Sharma", blood_group: "O+", phone: "+91 98765 43210", address: "Connaught Place, New Delhi", lat: 28.6139, lng: 77.2090, available: true, city: "Delhi" },
-      { id: 2, name: "Priya Patel", blood_group: "A+", phone: "+91 98200 12345", address: "Bandra West, Mumbai", lat: 19.0596, lng: 72.8295, available: true, city: "Mumbai" },
-      { id: 3, name: "Rohan Verma", blood_group: "B+", phone: "+91 94440 98765", address: "T. Nagar, Chennai", lat: 13.0418, lng: 80.2341, available: true, city: "Chennai" },
-      { id: 4, name: "Ananya Iyer", blood_group: "O-", phone: "+91 98450 11223", address: "Indiranagar, Bengaluru", lat: 12.9784, lng: 77.6408, available: true, city: "Bengaluru" },
-      { id: 5, name: "Vikram Reddy", blood_group: "AB+", phone: "+91 99887 76655", address: "Banjara Hills, Hyderabad", lat: 17.4156, lng: 78.4350, available: true, city: "Hyderabad" },
-      { id: 6, name: "Sneha Mukherjee", blood_group: "A-", phone: "+91 98300 55443", address: "Salt Lake Sector 5, Kolkata", lat: 22.5867, lng: 88.4178, available: true, city: "Kolkata" },
-      { id: 7, name: "Aditya Joshi", blood_group: "B-", phone: "+91 97654 32109", address: "Koregaon Park, Pune", lat: 18.5362, lng: 73.8958, available: true, city: "Pune" },
-      { id: 8, name: "Meera Nair", blood_group: "AB-", phone: "+91 94470 66778", address: "Marine Drive, Kochi", lat: 9.9816, lng: 76.2798, available: false, city: "Kochi" }
+      { id: 1, name: "Koushik", blood_group: "O+", phone: "+91 98765 43210", address: "Chaitanya Engineering College", city: "Visakhapatnam", lat: 17.6868, lng: 83.2185, available: true, gender: "M" },
+      { id: 2, name: "Aarav Sharma", blood_group: "O+", phone: "+91 98765 43211", address: "Connaught Place", city: "New Delhi", lat: 28.6139, lng: 77.2090, available: true, gender: "M" },
+      { id: 3, name: "Priya Patel", blood_group: "A+", phone: "+91 98200 12345", address: "Bandra West", city: "Mumbai", lat: 19.0596, lng: 72.8295, available: true, gender: "F" },
+      { id: 4, name: "Rohan Verma", blood_group: "B+", phone: "+91 94440 98765", address: "T. Nagar", city: "Chennai", lat: 13.0418, lng: 80.2341, available: true, gender: "M" },
+      { id: 5, name: "Ananya Iyer", blood_group: "O-", phone: "+91 98450 11223", address: "Indiranagar", city: "Bengaluru", lat: 12.9784, lng: 77.6408, available: true, gender: "F" },
+      { id: 6, name: "Vikram Reddy", blood_group: "AB+", phone: "+91 99887 76655", address: "Banjara Hills", city: "Hyderabad", lat: 17.4156, lng: 78.4350, available: true, gender: "M" },
+      { id: 7, name: "Sneha Mukherjee", blood_group: "A-", phone: "+91 98300 55443", address: "Salt Lake Sector 5", city: "Kolkata", lat: 22.5867, lng: 88.4178, available: true, gender: "F" },
+      { id: 8, name: "Aditya Joshi", blood_group: "B-", phone: "+91 97654 32109", address: "Koregaon Park", city: "Pune", lat: 18.5362, lng: 73.8958, available: true, gender: "M" },
+      { id: 9, name: "Meera Nair", blood_group: "AB-", phone: "+91 94470 66778", address: "Marine Drive", city: "Kochi", lat: 9.9816, lng: 76.2798, available: true, gender: "F" }
     ];
 
     let requests = [
-      { id: 1, patient_name: "Rajesh Kumar", blood_group: "O-", units_needed: 2, hospital_name: "AIIMS Hospital, New Delhi", address: "Sri Aurobindo Marg, Ansari Nagar, New Delhi", urgency: "Critical", contact_phone: "+91 98111 22334", notes: "Emergency ICU transfusion urgently needed." },
-      { id: 2, patient_name: "Sunita Deshmukh", blood_group: "B+", units_needed: 3, hospital_name: "Lilavati Hospital, Mumbai", address: "A-791, Bandra Reclamation, Mumbai", urgency: "Urgent", contact_phone: "+91 98222 33445", notes: "Scheduled bypass surgery support." },
-      { id: 3, patient_name: "Karthik Raja", blood_group: "A+", units_needed: 1, hospital_name: "Apollo Hospital, Chennai", address: "21 Greams Lane, Thousand Lights, Chennai", urgency: "Critical", contact_phone: "+91 98333 44556", notes: "Immediate accident trauma unit requirement." }
+      { id: 1, patient_name: "Rajesh Kumar", blood_group: "O-", units_needed: 2, hospital_name: "AIIMS Hospital, New Delhi", address: "Ansari Nagar, New Delhi", urgency: "Critical", contact_phone: "+91 98111 22334", notes: "Emergency ICU transfusion urgently needed.", lat: 28.5672, lng: 77.2100 },
+      { id: 2, patient_name: "Sunita Deshmukh", blood_group: "B+", units_needed: 3, hospital_name: "Lilavati Hospital, Mumbai", address: "Bandra Reclamation, Mumbai", urgency: "Urgent", contact_phone: "+91 98222 33445", notes: "Scheduled surgery emergency backup.", lat: 19.0515, lng: 72.8286 },
+      { id: 3, patient_name: "Karthik Raja", blood_group: "A+", units_needed: 1, hospital_name: "Apollo Hospital, Chennai", address: "Greams Lane, Chennai", urgency: "Critical", contact_phone: "+91 98333 44556", notes: "Immediate accident trauma unit requirement.", lat: 13.0604, lng: 80.2513 }
     ];
 
     let notifications = [
       { id: 1, title: "🚨 Critical Blood Request", message: "2 units of O- urgently required at AIIMS Hospital, New Delhi.", time: "10 mins ago" },
-      { id: 2, title: "❤️ New Donor Joined", message: "Aarav Sharma (O+) registered nearby.", time: "25 mins ago" },
+      { id: 2, title: "❤️ New Donor Joined", message: "Koushik (O+) registered in Visakhapatnam.", time: "20 mins ago" },
       { id: 3, title: "⚠️ Urgent Need in Mumbai", message: "3 units of B+ needed at Lilavati Hospital.", time: "1 hour ago" }
     ];
 
+    let currentUser = JSON.parse(localStorage.getItem('lifeflow_user') || 'null');
     let activeBloodGroup = "ALL";
     let map, markersLayer;
 
-    // Initialize Map
+    // Initialize Map with Crisp Bounds
     function initMap() {
-      map = L.map('map-container').setView([21.7679, 78.8718], 5);
+      if (map) return;
+      map = L.map('map-container', {
+        zoomControl: true,
+        scrollWheelZoom: true
+      }).setView([20.5937, 78.9629], 5);
+
       L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
         attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
         subdomains: 'abcd',
@@ -354,10 +531,17 @@
 
       markersLayer = L.layerGroup().addTo(map);
       renderDonors();
+      renderRequestsOnMap();
+
+      // Force Leaflet tile recalculation
+      setTimeout(() => {
+        map.invalidateSize();
+      }, 300);
     }
 
     // Render Markers & Donor Cards
     function renderDonors() {
+      if (!markersLayer) return;
       markersLayer.clearLayers();
       const container = document.getElementById('donors-list-container');
       container.innerHTML = '';
@@ -367,58 +551,81 @@
 
       filtered.forEach(d => {
         // Map marker
-        const markerColor = d.available ? '#ef4444' : '#64748b';
-        const markerHtml = `
-          <div style="background:${markerColor}; color:#fff; font-weight:800; font-size:11px; width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center; border:2px solid #fff; box-shadow:0 0 12px rgba(239,68,68,0.6);">
-            ${d.blood_group}
-          </div>
-        `;
+        const markerHtml = `<div class="custom-marker-donor">${d.blood_group}</div>`;
         const customIcon = L.divIcon({ html: markerHtml, className: '', iconSize: [34, 34], iconAnchor: [17, 17] });
         const marker = L.marker([d.lat, d.lng], { icon: customIcon }).addTo(markersLayer);
 
         marker.bindPopup(`
-          <div style="color:#0f172a; font-family:sans-serif; padding:4px;">
-            <strong style="font-size:1.1rem; color:#dc2626;">🩸 ${d.blood_group} Donor</strong><br>
+          <div style="color:#0f172a; font-family:sans-serif; padding:4px; min-width:180px;">
+            <strong style="font-size:1.05rem; color:#dc2626;">🩸 ${d.blood_group} Donor</strong><br>
             <b style="font-size:0.95rem;">${d.name}</b><br>
-            <span style="color:#64748b; font-size:0.8rem;">📍 ${d.address}</span><br>
+            <span style="color:#64748b; font-size:0.8rem;">📍 ${d.address}, ${d.city}</span><br>
             <span style="font-size:0.8rem; font-weight:bold; color:${d.available ? '#16a34a' : '#94a3b8'};">
-              ● ${d.available ? 'Available' : 'Unavailable'}
+              ● ${d.available ? 'Ready to Donate' : 'Unavailable'}
             </span><br>
-            <a href="tel:${d.phone}" style="display:inline-block; margin-top:6px; background:#dc2626; color:#fff; padding:4px 10px; border-radius:6px; text-decoration:none; font-size:0.8rem; font-weight:bold;">
+            <a href="tel:${d.phone}" style="display:inline-block; margin-top:8px; background:#dc2626; color:#fff; padding:5px 12px; border-radius:6px; text-decoration:none; font-size:0.8rem; font-weight:bold;">
               📞 Call ${d.phone}
             </a>
           </div>
         `);
 
-        // List item card
+        // List item card (Fixed structure without floating side badges)
         const card = document.createElement('div');
-        card.className = 'donor-card';
+        card.className = 'donor-item-card';
         card.innerHTML = `
-          <div class="donor-card-top">
-            <div class="donor-blood-badge">${d.blood_group}</div>
-            <div class="donor-info">
-              <div class="donor-name">${d.name}</div>
-              <div class="donor-location">📍 ${d.address}</div>
+          <div class="donor-avatar-wrap">
+            <div class="donor-avatar" style="background:#1e293b; display:flex; align-items:center; justify-content:center; font-size:1.3rem; border:2px solid var(--primary);">
+              ${d.gender === 'F' ? '👩' : '👨'}
             </div>
-            <span class="status-indicator ${d.available ? 'status-available' : 'status-busy'}">
-              ${d.available ? 'Available' : 'Busy'}
-            </span>
+            <span class="donor-blood-badge">${d.blood_group}</span>
           </div>
-          <div class="donor-actions">
-            <a href="tel:${d.phone}" class="btn btn-secondary" style="font-size:0.8rem; padding:0.4rem 0.8rem; text-decoration:none;">
-              📞 Call Donor
-            </a>
-            <button class="btn btn-primary" style="font-size:0.8rem; padding:0.4rem 0.8rem;" onclick="focusOnDonor(${d.lat}, ${d.lng}, '${d.name}')">
-              📍 View on Map
-            </button>
+          <div class="donor-details">
+            <div class="donor-name">${d.name}</div>
+            <div class="donor-meta">
+              <span class="donor-meta-item">📍 ${d.address}</span>
+              <span class="donor-meta-item">
+                <span class="status-indicator ${d.available ? 'available' : 'unavailable'}"></span>
+                ${d.available ? 'Available' : 'Busy'}
+              </span>
+            </div>
+            <div style="margin-top:0.6rem; display:flex; gap:0.5rem;">
+              <a href="tel:${d.phone}" class="btn btn-secondary" style="padding:0.3rem 0.75rem; font-size:0.8rem; text-decoration:none;">
+                📞 Call
+              </a>
+              <button class="btn btn-primary" style="padding:0.3rem 0.75rem; font-size:0.8rem;" onclick="focusOnDonor(${d.lat}, ${d.lng}, '${d.name}')">
+                📍 View Map
+              </button>
+            </div>
           </div>
         `;
         container.appendChild(card);
       });
     }
 
+    function renderRequestsOnMap() {
+      requests.forEach(r => {
+        if (!r.lat || !r.lng) return;
+        const markerHtml = `<div class="custom-marker-req">🚨</div>`;
+        const customIcon = L.divIcon({ html: markerHtml, className: '', iconSize: [34, 34], iconAnchor: [17, 17] });
+        const marker = L.marker([r.lat, r.lng], { icon: customIcon }).addTo(markersLayer);
+
+        marker.bindPopup(`
+          <div style="color:#0f172a; font-family:sans-serif; padding:4px;">
+            <strong style="color:#ea580c; font-size:1rem;">🚨 ${r.urgency} Request</strong><br>
+            <b>${r.units_needed} Units of ${r.blood_group}</b><br>
+            <span>🏥 ${r.hospital_name}</span><br>
+            <span style="color:#64748b; font-size:0.8rem;">Patient: ${r.patient_name}</span><br>
+            <a href="tel:${r.contact_phone}" style="display:inline-block; margin-top:6px; background:#ea580c; color:#fff; padding:4px 10px; border-radius:6px; text-decoration:none; font-size:0.8rem; font-weight:bold;">
+              📞 Call Hospital
+            </a>
+          </div>
+        `);
+      });
+    }
+
     function focusOnDonor(lat, lng, name) {
-      map.flyTo([lat, lng], 13, { duration: 1.5 });
+      if (!map) return;
+      map.flyTo([lat, lng], 13, { duration: 1.2 });
       document.getElementById('map-section').scrollIntoView({ behavior: 'smooth' });
     }
 
@@ -429,16 +636,18 @@
 
       requests.forEach(r => {
         const card = document.createElement('div');
-        card.className = `request-card ${r.urgency.toLowerCase()}`;
+        card.className = `request-card urgency-${r.urgency}`;
         card.innerHTML = `
           <div class="request-card-header">
-            <span class="urgency-badge ${r.urgency.toLowerCase()}">🚨 ${r.urgency}</span>
-            <div class="request-blood-type">${r.blood_group}</div>
+            <span class="urgency-tag" style="background:${r.urgency === 'Critical' ? 'rgba(239,68,68,0.2)' : 'rgba(245,158,11,0.2)'}; color:${r.urgency === 'Critical' ? '#ef4444' : '#f59e0b'};">
+              🚨 ${r.urgency}
+            </span>
+            <div style="font-size:1.2rem; font-weight:800; color:var(--primary-hover);">${r.blood_group}</div>
           </div>
-          <div class="request-patient">Patient: <strong>${r.patient_name}</strong></div>
-          <div class="request-units">Units Required: <strong>${r.units_needed} Units</strong></div>
-          <div class="request-hospital">🏥 ${r.hospital_name}</div>
-          <div class="request-address">📍 ${r.address}</div>
+          <div style="font-size:1.05rem; font-weight:700; margin-bottom:0.3rem;">Patient: ${r.patient_name}</div>
+          <div style="color:var(--text-muted); font-size:0.9rem; margin-bottom:0.2rem;">Units Needed: <strong style="color:#fff;">${r.units_needed} Units</strong></div>
+          <div style="color:var(--text-muted); font-size:0.9rem; margin-bottom:0.2rem;">🏥 ${r.hospital_name}</div>
+          <div style="color:var(--text-muted); font-size:0.85rem;">📍 ${r.address}</div>
           ${r.notes ? `<div style="font-size:0.8rem; color:#94a3b8; margin-top:0.5rem; font-style:italic;">"${r.notes}"</div>` : ''}
           <div style="margin-top:1rem;">
             <a href="tel:${r.contact_phone}" class="btn btn-primary" style="width:100%; justify-content:center; text-decoration:none;">
@@ -459,10 +668,10 @@
 
       notifications.forEach(n => {
         const item = document.createElement('div');
-        item.className = 'notif-item';
+        item.className = 'notif-item unread';
         item.innerHTML = `
           <div class="notif-title">${n.title}</div>
-          <div class="notif-desc">${n.message}</div>
+          <div class="notif-msg">${n.message}</div>
           <div class="notif-time">${n.time}</div>
         `;
         container.appendChild(item);
@@ -472,6 +681,96 @@
     function clearNotifications() {
       notifications = [];
       renderNotifications();
+    }
+
+    // Auth State & UI Management
+    function updateAuthUI() {
+      const container = document.getElementById('nav-auth-container');
+      if (currentUser) {
+        container.innerHTML = `
+          <div class="user-profile-pill">
+            <span>👤</span>
+            <span>${currentUser.name} (${currentUser.blood_group || 'Donor'})</span>
+          </div>
+          <button class="btn btn-secondary" onclick="handleSignOut()" style="padding:0.4rem 0.8rem; font-size:0.8rem;">
+            🚪 Sign Out
+          </button>
+        `;
+        // Pre-fill forms
+        if (document.getElementById('reg-donor-name')) document.getElementById('reg-donor-name').value = currentUser.name;
+        if (document.getElementById('reg-donor-phone')) document.getElementById('reg-donor-phone').value = currentUser.phone;
+        if (document.getElementById('reg-donor-blood') && currentUser.blood_group) document.getElementById('reg-donor-blood').value = currentUser.blood_group;
+      } else {
+        container.innerHTML = `
+          <button class="btn btn-secondary" id="btn-open-auth">
+            🔑 <span class="btn-text-responsive">Sign In</span>
+          </button>
+        `;
+        document.getElementById('btn-open-auth').addEventListener('click', () => {
+          document.getElementById('modal-auth').classList.add('active');
+        });
+      }
+    }
+
+    function switchAuthTab(tab) {
+      const tabSignIn = document.getElementById('tab-btn-signin');
+      const tabSignUp = document.getElementById('tab-btn-signup');
+      const formSignIn = document.getElementById('form-auth-signin');
+      const formSignUp = document.getElementById('form-auth-signup');
+
+      if (tab === 'signin') {
+        tabSignIn.classList.add('active');
+        tabSignUp.classList.remove('active');
+        formSignIn.style.display = 'block';
+        formSignUp.style.display = 'none';
+        document.getElementById('auth-modal-title').innerText = '🔑 Sign In to LifeFlow';
+      } else {
+        tabSignUp.classList.add('active');
+        tabSignIn.classList.remove('active');
+        formSignUp.style.display = 'block';
+        formSignIn.style.display = 'none';
+        document.getElementById('auth-modal-title').innerText = '❤️ Create Your Account';
+      }
+    }
+
+    function quickFillDemoUser(role) {
+      document.getElementById('signin-identifier').value = "+91 98765 43210";
+      document.getElementById('signin-password').value = "password123";
+    }
+
+    function handleSignIn(e) {
+      e.preventDefault();
+      const identifier = document.getElementById('signin-identifier').value.trim();
+      currentUser = {
+        name: identifier.includes('@') ? identifier.split('@')[0] : "Koushik",
+        phone: identifier,
+        blood_group: "O+"
+      };
+      localStorage.setItem('lifeflow_user', JSON.stringify(currentUser));
+      updateAuthUI();
+      document.getElementById('modal-auth').classList.remove('active');
+      alert(`👋 Welcome back, ${currentUser.name}! You are now signed in.`);
+    }
+
+    function handleSignUp(e) {
+      e.preventDefault();
+      currentUser = {
+        name: document.getElementById('signup-name').value.trim(),
+        phone: document.getElementById('signup-phone').value.trim(),
+        blood_group: document.getElementById('signup-blood').value
+      };
+      localStorage.setItem('lifeflow_user', JSON.stringify(currentUser));
+      updateAuthUI();
+      document.getElementById('modal-auth').classList.remove('active');
+      alert(`🎉 Account created successfully! Welcome to LifeFlow, ${currentUser.name}.`);
+    }
+
+    function handleSignOut() {
+      if (confirm("Are you sure you want to sign out?")) {
+        localStorage.removeItem('lifeflow_user');
+        currentUser = null;
+        updateAuthUI();
+      }
     }
 
     // Blood Group Filter Pills
@@ -492,6 +791,7 @@
     // Modals Handling
     const modalRegister = document.getElementById('modal-register-donor');
     const modalRequest = document.getElementById('modal-request-blood');
+    const modalAuth = document.getElementById('modal-auth');
     const drawer = document.getElementById('notification-drawer');
 
     document.getElementById('btn-open-register').addEventListener('click', () => modalRegister.classList.add('active'));
@@ -503,10 +803,11 @@
       btn.addEventListener('click', () => {
         modalRegister.classList.remove('active');
         modalRequest.classList.remove('active');
+        modalAuth.classList.remove('active');
       });
     });
 
-    // Form Submissions
+    // Donor Form Submission
     document.getElementById('form-register-donor').addEventListener('submit', (e) => {
       e.preventDefault();
       const form = e.target;
@@ -516,8 +817,10 @@
         blood_group: form.blood_group.value,
         phone: form.phone.value,
         address: form.address.value,
-        lat: parseFloat(form.latitude.value) || 28.6139,
-        lng: parseFloat(form.longitude.value) || 77.2090,
+        city: form.city.value || "Visakhapatnam",
+        gender: form.gender.value || "M",
+        lat: 17.6868 + (Math.random() - 0.5) * 0.1,
+        lng: 83.2185 + (Math.random() - 0.5) * 0.1,
         available: true
       };
       donors.unshift(newDonor);
@@ -529,6 +832,7 @@
       alert(`🎉 Thank you ${newDonor.name}! You are now registered as an active ${newDonor.blood_group} donor.`);
     });
 
+    // Emergency Request Form Submission
     document.getElementById('form-request-blood').addEventListener('submit', (e) => {
       e.preventDefault();
       const form = e.target;
@@ -541,7 +845,9 @@
         address: form.address.value,
         urgency: form.urgency.value,
         contact_phone: form.contact_phone.value,
-        notes: form.additional_notes.value
+        notes: form.additional_notes.value,
+        lat: 20.5937 + (Math.random() - 0.5) * 4,
+        lng: 78.9629 + (Math.random() - 0.5) * 4
       };
       requests.unshift(newReq);
       notifications.unshift({
@@ -553,6 +859,7 @@
       document.getElementById('stat-open-requests').innerText = requests.length;
       renderRequests();
       renderNotifications();
+      renderRequestsOnMap();
       modalRequest.classList.remove('active');
       form.reset();
       alert(`🚨 Urgent request for ${newReq.units_needed} Units of ${newReq.blood_group} broadcasted across the network!`);
@@ -563,6 +870,7 @@
       initMap();
       renderRequests();
       renderNotifications();
+      updateAuthUI();
     });
   </script>
 
