@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+  <title>LifeFlow - Dynamic Blood Donor & Emergency Network</title>
+  <meta name="description" content="Connect blood donors with emergency seekers in real-time using location mapping, Firebase storage, and instant notifications.">
+  <meta name="theme-color" content="#0b0f19">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+  
+  <!-- Leaflet CSS for Fallback Map Engine -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  
+  <!-- Main Stylesheet -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  
+  <!-- Firebase Web SDK Compat (CDN) -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-storage-compat.js"></script>
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+</head>
+<body>
+
+  <!-- Navbar -->
+  <nav class="navbar">
+    <a href="/" class="brand">
+      <span class="blood-drop-logo">🩸</span> LifeFlow
+    </a>
+    <div class="nav-actions">
+      <button class="btn btn-primary" id="btn-open-request">
+        🚨 <span class="btn-text-responsive">Emergency Request</span>
+      </button>
+      <button class="btn btn-secondary" id="btn-open-register">
+        ❤️ <span class="btn-text-responsive">Become a Donor</span>
+      </button>
+      
+      <!-- Login Button -->
+      <a href="/login" class="btn btn-secondary" id="nav-btn-login">
+        🔑 <span class="btn-text-responsive">Sign In</span>
+      </a>
+
+      <!-- Notification Bell -->
+      <button class="notification-bell-btn" id="btn-toggle-notifications" title="Notifications">
+        🔔
+        <span class="notification-badge" id="notif-badge" style="display:none;">0</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Hero Section -->
+  <section class="hero">
+    <div class="hero-content">
+      <div class="hero-tag">
+        <span>⚡</span> Dynamic Real-Time Donor Network
+      </div>
+      <h1 class="hero-title">
+        Every Drop Counts. <br><span>Save Lives Nearby.</span>
+      </h1>
+      <p class="hero-subtitle">
+        Connecting voluntary blood donors with emergency patients using precision location radius search, cloud verification, and instant notifications.
+      </p>
+      <div class="hero-cta">
+        <button class="btn btn-primary" onclick="document.getElementById('map-section').scrollIntoView({behavior: 'smooth'})">
+          📍 Find Nearby Donors
+        </button>
+        <button class="btn btn-secondary" onclick="document.getElementById('btn-open-request').click()">
+          🩸 Post Urgent Request
+        </button>
+      </div>
+
+      <!-- Live Stats Counter -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-number" id="stat-total-donors">0</div>
+          <div class="stat-label">Registered Donors</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-number" id="stat-available-donors" style="color:var(--success);">0</div>
+          <div class="stat-label">Ready & Available</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-number" id="stat-open-requests" style="color:var(--warning);">0</div>
+          <div class="stat-label">Open Urgent Needs</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-number" id="stat-lives-saved" style="color:var(--primary-hover);">0</div>
+          <div class="stat-label">Lives Saved & Transfusions</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Container -->
+  <main class="main-container" id="map-section">
+    
+    <!-- Filter Bar -->
+    <div class="filter-bar">
+      <div class="filter-group">
+        <span class="filter-label">Blood Group:</span>
+        <div class="blood-group-pills">
+          <button class="blood-pill active" data-group="ALL">ALL</button>
+          <button class="blood-pill" data-group="A+">A+</button>
+          <button class="blood-pill" data-group="A-">A-</button>
+          <button class="blood-pill" data-group="B+">B+</button>
+          <button class="blood-pill" data-group="B-">B-</button>
+          <button class="blood-pill" data-group="AB+">AB+</button>
+          <button class="blood-pill" data-group="AB-">AB-</button>
+          <button class="blood-pill" data-group="O+">O+</button>
+          <button class="blood-pill" data-group="O-">O-</button>
+        </div>
+      </div>
+
+      <div class="filter-group">
+        <span class="filter-label">Search Radius:</span>
+        <input type="range" id="radius-slider" min="50" max="3000" value="2500" step="50" style="accent-color:var(--primary); cursor:pointer;">
+        <span id="radius-val" style="font-weight:700; color:var(--primary-hover);">2500 km</span>
+      </div>
+    </div>
+
+    <!-- Content Grid (Map + Donors Panel) -->
+    <div class="content-grid">
+      
+      <!-- Interactive Map Card -->
+      <div class="map-card">
+        <div class="map-header">
+          <h3 style="font-size:1.1rem; display:flex; align-items:center; gap:0.5rem;">
+            🗺️ Active Donors Location Map
+          </h3>
+          <span id="map-type-label" style="font-size:0.75rem; background:rgba(255,255,255,0.1); padding:0.2rem 0.6rem; border-radius:10px; color:#cbd5e1;">
+            Initializing Map...
+          </span>
+        </div>
+        <div id="map-container"></div>
+      </div>
+
+      <!-- Donors List Panel -->
+      <div>
+        <div class="section-title" style="margin-bottom:1rem;">
+          <h3 style="font-size:1.2rem;">🩸 Verified Nearby Donors</h3>
+          <span style="font-size:0.85rem; color:var(--text-muted);">Real-time availability</span>
+        </div>
+        <div class="donors-panel" id="donors-list-container">
+          <!-- Populated dynamically via JS -->
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Urgent Blood Requests Feed -->
+    <section class="requests-section">
+      <div class="section-title">
+        <h2>🚨 Urgent Emergency Requests</h2>
+        <button class="btn btn-primary" onclick="document.getElementById('btn-open-request').click()">
+          + Post New Request
+        </button>
+      </div>
+
+      <div class="requests-grid" id="requests-grid-container">
+        <!-- Populated dynamically via JS -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Notification Drawer Slide-out -->
+  <aside class="notification-drawer" id="notification-drawer">
+    <div class="drawer-header">
+      <h3 style="display:flex; align-items:center; gap:0.5rem; font-size:1.1rem;">
+        🔔 Notification Hub
+      </h3>
+      <div style="display:flex; gap:0.5rem; align-items:center;">
+        <button style="background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:0.8rem; text-decoration:underline;" onclick="LifeFlowNotifications.clearAll()">
+          Clear All
+        </button>
+        <button style="background:none; border:none; color:#fff; font-size:1.2rem; cursor:pointer;" id="btn-close-drawer">
+          ✕
+        </button>
+      </div>
+    </div>
+    <div class="drawer-body" id="drawer-notifications-list">
+      <!-- Populated dynamically -->
+    </div>
+  </aside>
+
+  <!-- Modal: Register as Donor -->
+  <div class="modal-backdrop" id="modal-register-donor">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>❤️ Register as Voluntary Blood Donor</h3>
+        <button class="btn-icon modal-close-trigger" style="background:none; border:none; color:#fff; font-size:1.2rem; cursor:pointer;">✕</button>
+      </div>
+      <form id="form-register-donor">
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label">Full Name *</label>
+            <input type="text" name="name" class="input-control" style="width:100%;" required placeholder="e.g. John Doe">
+          </div>
+          
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Blood Group *</label>
+              <select name="blood_group" class="input-control" style="width:100%;" required>
+                <option value="A+">A+</option>
+                <option value="A-">A-</option>
+                <option value="B+">B+</option>
+                <option value="B-">B-</option>
+                <option value="AB+">AB+</option>
+                <option value="AB-">AB-</option>
+                <option value="O+">O+</option>
+                <option value="O-">O- (Universal)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Contact Phone *</label>
+              <input type="tel" name="phone" class="input-control" style="width:100%;" required placeholder="+1 (555) 000-0000">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Email Address</label>
+            <input type="email" name="email" class="input-control" style="width:100%;" placeholder="john@example.com">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Address / Location Description *</label>
+            <input type="text" name="address" class="input-control" style="width:100%;" required placeholder="e.g. Central City Medical District">
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Latitude</label>
+              <input type="number" step="any" name="latitude" id="register-lat" class="input-control" style="width:100%;" value="28.6139">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Longitude</label>
+              <input type="number" step="any" name="longitude" id="register-lng" class="input-control" style="width:100%;" value="77.2090">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Profile Photo (Upload to Firebase Storage)</label>
+            <input type="file" id="register-photo" class="input-control" style="width:100%;" accept="image/*">
+            <small style="color:var(--text-muted); font-size:0.75rem;">Will upload directly to configured Firebase Cloud Storage.</small>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary modal-close-trigger">Cancel</button>
+          <button type="submit" class="btn btn-primary">Complete Registration</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Request Blood -->
+  <div class="modal-backdrop" id="modal-request-blood">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>🚨 Post Emergency Blood Request</h3>
+        <button class="btn-icon modal-close-trigger" style="background:none; border:none; color:#fff; font-size:1.2rem; cursor:pointer;">✕</button>
+      </div>
+      <form id="form-request-blood">
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label">Patient Name *</label>
+            <input type="text" name="patient_name" class="input-control" style="width:100%;" required placeholder="Patient full name">
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Required Blood Group *</label>
+              <select name="blood_group" class="input-control" style="width:100%;" required>
+                <option value="O-">O- (Universal)</option>
+                <option value="O+">O+</option>
+                <option value="A+">A+</option>
+                <option value="A-">A-</option>
+                <option value="B+">B+</option>
+                <option value="B-">B-</option>
+                <option value="AB+">AB+</option>
+                <option value="AB-">AB-</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Units Needed *</label>
+              <input type="number" name="units_needed" min="1" max="10" value="1" class="input-control" style="width:100%;" required>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Hospital Name *</label>
+              <input type="text" name="hospital_name" class="input-control" style="width:100%;" required placeholder="e.g. City Emergency Hospital">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Urgency Level *</label>
+              <select name="urgency" class="input-control" style="width:100%;">
+                <option value="Critical">🚨 Critical (Immediate)</option>
+                <option value="Urgent">⚠️ Urgent (Within 12 Hours)</option>
+                <option value="Standard">ℹ️ Standard (Planned Procedure)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Hospital Address *</label>
+            <input type="text" name="address" class="input-control" style="width:100%;" required placeholder="Full hospital address">
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Contact Phone *</label>
+              <input type="tel" name="contact_phone" class="input-control" style="width:100%;" required placeholder="+91 98765 43210">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Latitude / Longitude</label>
+              <div style="display:flex; gap:0.5rem;">
+                <input type="number" step="any" name="latitude" id="request-lat" class="input-control" style="width:50%;" value="28.6139">
+                <input type="number" step="any" name="longitude" id="request-lng" class="input-control" style="width:50%;" value="77.2090">
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Additional Instructions / Notes</label>
+            <textarea name="additional_notes" class="input-control" style="width:100%; height:70px;" placeholder="Specific room number, doctor contact, or special requirements..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary modal-close-trigger">Cancel</button>
+          <button type="submit" class="btn btn-primary">Broadcast Request</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: QR Code for Mobile Scanning & Download -->
+  <div class="modal-backdrop" id="modal-qr-code">
+    <div class="modal-card" style="max-width:420px; text-align:center;">
+      <div class="modal-header">
+        <h3>📱 Scan QR Code to Install APK</h3>
+        <button class="btn-icon modal-close-trigger" style="background:none; border:none; color:#fff; font-size:1.2rem; cursor:pointer;">✕</button>
+      </div>
+      <div class="modal-body" style="display:flex; flex-direction:column; align-items:center; gap:1.2rem;">
+        <p style="color:var(--text-muted); font-size:0.9rem;">
+          Scan this QR Code with your mobile phone camera or QR scanner to download & install the <strong>LifeFlow Android App</strong> instantly!
+        </p>
+        <div style="background:#0b0f19; padding:12px; border-radius:16px; border:2px solid var(--primary-hover); box-shadow:0 0 25px var(--primary-glow);">
+          <img src="/api/qr" alt="LifeFlow APK Download QR Code" style="width:220px; height:220px; display:block; border-radius:8px;" />
+        </div>
+        <div style="display:flex; flex-direction:column; gap:0.5rem; width:100%;">
+          <a href="/download/apk" class="btn btn-primary" style="justify-content:center; width:100%;">
+            ⬇️ Direct APK Download
+          </a>
+          <span style="font-size:0.75rem; color:var(--text-muted);">Compatible with Android 7.0+ (APK v1.0)</span>
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content:center;">
+        <button type="button" class="btn btn-secondary modal-close-trigger">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom App Scripts -->
+  <script src="{{ url_for('static', filename='js/firebase-init.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/maps.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/notifications.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/auth.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+
+</body>
+</html>

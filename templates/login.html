@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+  <title>Login & Account - LifeFlow Network</title>
+  <meta name="description" content="Login to your LifeFlow account using phone number and password to manage blood donations and emergency requests.">
+  <meta name="theme-color" content="#0b0f19">
+
+  <!-- Main Stylesheet -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="auth-page-body">
+
+  <!-- Background Decorative Glowing Blobs -->
+  <div class="auth-bg-glow blob-1"></div>
+  <div class="auth-bg-glow blob-2"></div>
+
+  <!-- Header / Navigation -->
+  <nav class="navbar auth-navbar">
+    <a href="/" class="brand">
+      <span class="blood-drop-logo">🩸</span> LifeFlow
+    </a>
+    <a href="/" class="btn btn-secondary btn-sm nav-back-btn">
+      ← Back to Home
+    </a>
+  </nav>
+
+  <!-- Main Auth Container -->
+  <div class="auth-container">
+    
+    <!-- Toast Notification Box -->
+    <div id="auth-toast" class="auth-toast" style="display: none;"></div>
+
+    <!-- Main Card: Login & Register -->
+    <div id="main-auth-card" class="auth-card">
+      <div class="auth-header">
+        <div class="auth-badge">
+          <span>⚡</span> Secure Access
+        </div>
+        <h2 id="auth-card-title">Welcome Back</h2>
+        <p id="auth-card-subtitle" class="auth-subtitle">Log in using your registered phone number and password.</p>
+      </div>
+
+      <!-- Tab Switcher -->
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab-btn active" id="tab-login" onclick="switchAuthTab('login')">
+          🔑 Sign In
+        </button>
+        <button type="button" class="auth-tab-btn" id="tab-register" onclick="switchAuthTab('register')">
+          ❤️ Create Account
+        </button>
+      </div>
+
+      <!-- 1. SIGN IN FORM -->
+      <form id="form-login" class="auth-form active" onsubmit="handleLoginSubmit(event)">
+        <div class="form-group">
+          <label for="login-phone" class="form-label">Phone Number</label>
+          <div class="input-with-icon">
+            <span class="input-prefix-icon">📱</span>
+            <input type="tel" id="login-phone" class="form-input" placeholder="+91 98765 43210" required autocomplete="tel">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <div class="form-label-row">
+            <label for="login-password" class="form-label">Password</label>
+            <button type="button" class="forgot-link-btn" onclick="showForgotPasswordView()">Forgot Password?</button>
+          </div>
+          <div class="input-with-icon">
+            <span class="input-prefix-icon">🔒</span>
+            <input type="password" id="login-password" class="form-input" placeholder="••••••••" required autocomplete="current-password">
+            <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('login-password', this)" title="Show/Hide Password">
+              👁️
+            </button>
+          </div>
+        </div>
+
+        <div class="form-row-between" style="margin-bottom: 1.25rem;">
+          <label class="checkbox-label">
+            <input type="checkbox" id="login-remember" checked>
+            <span>Remember me on this device</span>
+          </label>
+        </div>
+
+        <button type="submit" id="btn-login-submit" class="btn btn-primary btn-block btn-lg">
+          <span>Sign In to Account</span>
+          <span class="btn-spinner" style="display:none;">⏳</span>
+        </button>
+
+
+      </form>
+
+      <!-- 2. CREATE ACCOUNT FORM -->
+      <form id="form-register" class="auth-form" style="display: none;" onsubmit="handleRegisterSubmit(event)">
+        <div class="form-group">
+          <label for="reg-name" class="form-label">Full Name</label>
+          <div class="input-with-icon">
+            <span class="input-prefix-icon">👤</span>
+            <input type="text" id="reg-name" class="form-input" placeholder="e.g. Vikram Sharma" required autocomplete="name">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="reg-phone" class="form-label">Phone Number</label>
+          <div class="input-with-icon">
+            <span class="input-prefix-icon">📱</span>
+            <input type="tel" id="reg-phone" class="form-input" placeholder="+91 98765 43210" required autocomplete="tel">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="reg-blood-group" class="form-label">Blood Group (Optional)</label>
+          <div class="input-with-icon">
+            <span class="input-prefix-icon">🩸</span>
+            <select id="reg-blood-group" class="form-input select-input">
+              <option value="">Select Blood Group</option>
+              <option value="A+">A+</option>
+              <option value="A-">A-</option>
+              <option value="B+">B+</option>
+              <option value="B-">B-</option>
+              <option value="AB+">AB+</option>
+              <option value="AB-">AB-</option>
+              <option value="O+">O+</option>
+              <option value="O-">O-</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="reg-password" class="form-label">Create Password</label>
+          <div class="input-with-icon">
+            <span class="input-prefix-icon">🔒</span>
+            <input type="password" id="reg-password" class="form-input" placeholder="At least 6 characters" required minlength="6" autocomplete="new-password">
+            <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('reg-password', this)" title="Show/Hide Password">
+              👁️
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" id="btn-reg-submit" class="btn btn-primary btn-block btn-lg">
+          <span>Create Account & Join</span>
+          <span class="btn-spinner" style="display:none;">⏳</span>
+        </button>
+      </form>
+
+    </div>
+
+    <!-- 3. FORGOT PASSWORD CARD (HIDDEN BY DEFAULT) -->
+    <div id="forgot-password-card" class="auth-card" style="display: none;">
+      <div class="auth-header">
+        <div class="auth-badge warning-badge">
+          <span>🔐</span> Password Recovery
+        </div>
+        <h2>Reset Password</h2>
+        <p class="auth-subtitle">Verify your registered phone number to reset your password.</p>
+      </div>
+
+      <!-- Step 1: Request OTP Code -->
+      <form id="form-forgot-step1" class="auth-form active" onsubmit="handleForgotStep1Submit(event)">
+        <div class="form-group">
+          <label for="forgot-phone" class="form-label">Registered Phone Number</label>
+          <div class="input-with-icon">
+            <span class="input-prefix-icon">📱</span>
+            <input type="tel" id="forgot-phone" class="form-input" placeholder="+91 98765 43210" required autocomplete="tel">
+          </div>
+        </div>
+
+        <button type="submit" id="btn-forgot-send-code" class="btn btn-primary btn-block btn-lg">
+          <span>Send Verification OTP Code</span>
+          <span class="btn-spinner" style="display:none;">⏳</span>
+        </button>
+      </form>
+
+      <!-- Step 2: Verify Code & Enter New Password -->
+      <form id="form-forgot-step2" class="auth-form" style="display: none;" onsubmit="handleForgotStep2Submit(event)">
+        
+        <!-- OTP Display Banner Alert -->
+        <div id="otp-alert-banner" class="otp-alert-banner" style="display: none;">
+          <div class="otp-alert-icon">📩</div>
+          <div class="otp-alert-text">
+            <strong>Verification Code Sent</strong>
+            <div>Code: <strong id="otp-code-display" style="color: var(--primary-hover);">123456</strong></div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="forgot-code" class="form-label">6-Digit Verification Code</label>
+          <div class="input-with-icon">
+            <span class="input-prefix-icon">🔢</span>
+            <input type="text" id="forgot-code" class="form-input code-input" placeholder="e.g. 482910" maxlength="6" required autocomplete="one-time-code">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="forgot-new-password" class="form-label">New Password</label>
+          <div class="input-with-icon">
+            <span class="input-prefix-icon">🔒</span>
+            <input type="password" id="forgot-new-password" class="form-input" placeholder="Minimum 6 characters" required minlength="6" autocomplete="new-password">
+            <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('forgot-new-password', this)">
+              👁️
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" id="btn-reset-password-submit" class="btn btn-primary btn-block btn-lg">
+          <span>Reset & Update Password</span>
+          <span class="btn-spinner" style="display:none;">⏳</span>
+        </button>
+      </form>
+
+      <div class="auth-footer-link">
+        <button type="button" class="back-link-btn" onclick="hideForgotPasswordView()">
+          ← Back to Sign In
+        </button>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- JavaScript -->
+  <script src="{{ url_for('static', filename='js/auth.js') }}"></script>
+</body>
+</html>
